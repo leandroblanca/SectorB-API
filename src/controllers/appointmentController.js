@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { createTestOrder, depositReady, reconcileDeposit } from "../services/bookingDeposit.js";
 import Appointment from "../models/appointment.js";
 import User from "../models/user.js";
 import Service from "../models/service.js";
@@ -64,6 +66,21 @@ async function createAppointmentController(req, res) {
       });
     }
 
+    if (dayStart.getUTCDay() === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "SectorB no atiende los domingos.",
+      });
+    }
+
+    const today = new Date().toLocaleDateString("sv-SE", {
+      timeZone: "America/Argentina/Buenos_Aires",
+    });
+    const withDeposit = req.user.role !== "admin" && date > today;
+    if (withDeposit && !depositReady()) {
+      return res.status(503).json({ message: "La seña de prueba todavía no está configurada." });
+    }
+
     const availableTimes = await getAvailableTimes(barberData._id, dayStart);
 
     if (!availableTimes.includes(time)) {
@@ -73,6 +90,19 @@ async function createAppointmentController(req, res) {
       });
     }
 
+    if (withDeposit) await Appointment.init();
+    const deposit = withDeposit ? {
+      state: "pending",
+      expiresAt: new Date(Date.now() + 16 * 60 * 1000),
+      slot: [barberData.id, dayStart.toISOString(), time].join("/"),
+      emailText: [
+        "Seña ficticia aprobada por Mercado Pago: ARS 1.000.",
+        String(serviceData.title),
+        [barberData.name, barberData.lastname].filter(Boolean).join(" "),
+        dayStart.toISOString().slice(0, 10) + " " + time + " (Buenos Aires)",
+      ].join("\n"),
+    } : undefined;
+
     const appointment = await Appointment.create({
       client,
       service,
@@ -81,7 +111,31 @@ async function createAppointmentController(req, res) {
       time,
       duration: appointment_duration,
       notes: notes?.trim() || undefined,
+      deposit,
     });
+
+    if (withDeposit) {
+      try {
+        const returnUrl = new URL(process.env.BOOKING_RETURN_URL);
+        returnUrl.searchParams.set("test_deposit", appointment.id);
+        const order = await createTestOrder(appointment.id, randomUUID(), returnUrl.href);
+        const saved = await Appointment.updateOne({
+          _id: appointment.id, status: "pending", "deposit.state": "pending",
+        }, { $set: { "deposit.orderId": order.id } });
+        if (!saved.modifiedCount) throw new Error("El turno ya no está pendiente");
+        return res.status(201).json({ checkoutUrl: order.url });
+      } catch (error) {
+        await Appointment.updateOne({ _id: appointment.id, status: "pending" }, {
+          $set: { status: "cancelled", "deposit.state": "expired" },
+          $unset: { "deposit.slot": "" },
+        });
+        if (error.code === 11000) {
+      return res.status(409).json({ message: "El horario seleccionado ya está reservado." });
+    }
+    console.error("Checkout de prueba:", error.message);
+        return res.status(502).json({ message: "No se pudo abrir Mercado Pago de prueba." });
+      }
+    }
 
     return res.status(201).json({
       success: true,
@@ -171,15 +225,20 @@ async function updateAppointmentStatusController(req, res) {
       const today = new Date().toLocaleDateString("sv-SE", {
         timeZone: "America/Argentina/Buenos_Aires",
       });
-      // The stored reservation date uses its ISO date as the calendar key.
       const start = new Date(`${today}T00:00:00Z`);
       const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
       filter.date = { $gte: start, $lt: end };
     }
 
+    if (!["cancelled", "rejected"].includes(status)) {
+      filter["deposit.state"] = { $nin: ["pending", "expired"] };
+    }
+    const update = ["cancelled", "rejected"].includes(status)
+      ? { $set: { status }, $unset: { "deposit.slot": "" } }
+      : { $set: { status } };
     const appointment = await Appointment.findOneAndUpdate(
       filter,
-      { status },
+      update,
       {
         new: true,
         runValidators: true,
@@ -268,6 +327,22 @@ async function getAvailabilityController(req, res) {
       message: "Error al consultar los horario disponibles.",
     });
   }
+}
+
+export async function getDepositStatus(req, res) {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) {
+    return res.status(400).json({ message: "Turno inválido." });
+  }
+  const filter = { _id: req.params.id, client: req.user.id, "deposit.state": { $exists: true } };
+  const appointment = await Appointment.findOne(filter);
+  if (!appointment) return res.status(404).json({ message: "Seña no encontrada." });
+  if (appointment.status === "pending" && depositReady()) {
+    await reconcileDeposit(appointment).catch((error) => console.error("Seña:", error.message));
+  }
+  const current = await Appointment.findOne(filter).select("status deposit.state");
+  return res.json({
+    state: ["cancelled", "rejected"].includes(current.status) ? "expired" : current.deposit.state,
+  });
 }
 
 export {

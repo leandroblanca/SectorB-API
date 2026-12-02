@@ -36,6 +36,14 @@ const appointmentSchema = new mongoose.Schema(
       trim: true,
       maxlength: 500,
     },
+    deposit: {
+      state: { type: String, enum: ["pending", "approved", "expired"] },
+      orderId: String,
+      expiresAt: Date,
+      slot: String,
+      emailText: String,
+      emailSentAt: Date,
+    },
     status: {
       type: String,
       enum: [
@@ -53,5 +61,7 @@ const appointmentSchema = new mongoose.Schema(
     timestamps: true,
   },
 );
+
+appointmentSchema.index({ "deposit.slot": 1 }, { unique: true, sparse: true });
 
 export default mongoose.model("Appointment", appointmentSchema);

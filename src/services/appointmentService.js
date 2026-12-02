@@ -2,6 +2,8 @@ import Appointment from "../models/appointment.js";
 import { appointment_duration, booking_time, timeToMinutes } from "../utils/appointmentUtil.js";
 
 async function getAvailableTimes(barberId, dayStart) {
+  if (dayStart.getUTCDay() === 0) return [];
+
   const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
   const appointments = await Appointment.find({
     date: {
