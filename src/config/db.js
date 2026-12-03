@@ -1,14 +1,12 @@
-import  mongoose  from "mongoose"
+import mongoose from "mongoose";
 
+let connecting;
 
 async function connectDB() {
-    try {
-        await mongoose.connect(process.env.MONGODB_URI)
-
-    } catch (error) {
-        console.error("error al conectar:", error.message)
-        process.exit(1)
-    }
+  if (mongoose.connection.readyState === 1) return;
+  connecting ??= mongoose.connect(process.env.MONGODB_URI)
+    .finally(() => { connecting = undefined; });
+  await connecting;
 }
 
 export default connectDB;

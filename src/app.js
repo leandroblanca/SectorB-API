@@ -1,3 +1,5 @@
+import connectDB from "./config/db.js"
+import mercadoPagoWebhook from "./controllers/mercadoPagoWebhook.js"
 import express from "express"
 import cors from "cors"
 import authRoutes from "./routes/authRoutes.js"
@@ -12,6 +14,17 @@ const app = express()
 app.use(cors())
 
 app.use(express.json())
+
+app.post("/api/appointments/mercado-pago/webhook", mercadoPagoWebhook)
+app.use("/api", async (req, res, next) => {
+    try {
+        await connectDB();
+        next();
+    } catch (error) {
+        console.error("MongoDB:", error.message);
+        res.status(503).json({ message: "La base de datos no está disponible." });
+    }
+});
 
 app.use("/api/auth", authRoutes)
 app.use("/api/services", serviceRoutes)

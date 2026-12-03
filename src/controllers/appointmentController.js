@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createTestOrder, depositReady, reconcileDeposit } from "../services/bookingDeposit.js";
+import { createTestOrder, depositReady, reconcileDeposit, sendApprovedDepositEmail } from "../services/bookingDeposit.js";
 import Appointment from "../models/appointment.js";
 import User from "../models/user.js";
 import Service from "../models/service.js";
@@ -338,6 +338,9 @@ export async function getDepositStatus(req, res) {
   if (!appointment) return res.status(404).json({ message: "Seña no encontrada." });
   if (appointment.status === "pending" && depositReady()) {
     await reconcileDeposit(appointment).catch((error) => console.error("Seña:", error.message));
+  }
+  if (process.env.VERCEL && depositReady()) {
+    await sendApprovedDepositEmail(appointment.id).catch((error) => console.error("Correo de seña:", error.message));
   }
   const current = await Appointment.findOne(filter).select("status deposit.state");
   return res.json({

@@ -3,7 +3,8 @@ import Appointment from "../models/appointment.js";
 
 export function depositReady() {
   return Boolean(process.env.MP_TEST_ACCESS_TOKEN && process.env.BOOKING_RETURN_URL &&
-    process.env.RESEND_API_KEY && process.env.BOOKING_EMAIL_FROM);
+    process.env.RESEND_API_KEY && process.env.BOOKING_EMAIL_FROM &&
+    (!process.env.VERCEL || process.env.MP_WEBHOOK_SECRET));
 }
 
 async function sendDepositEmail(appointment) {
@@ -28,7 +29,17 @@ async function sendDepositEmail(appointment) {
   });
 }
 
+export async function sendApprovedDepositEmail(appointmentId) {
+  const appointment = await Appointment.findOne({
+    _id: appointmentId,
+    "deposit.state": "approved",
+    "deposit.emailSentAt": { $exists: false },
+  });
+  if (appointment) await sendDepositEmail(appointment);
+}
+
 export async function reconcileDeposit(appointment) {
+  if (appointment.status !== "pending" || appointment.deposit.state !== "pending") return;
   const filter = { _id: appointment.id, status: "pending", "deposit.state": "pending" };
   const deposit = appointment.deposit;
   if (deposit.orderId) {
