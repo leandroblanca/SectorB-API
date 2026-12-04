@@ -1,8 +1,34 @@
 
 import Appointment from "../models/appointment.js";
 
+const publicBookingUrl = "https://sectorb.vercel.app/book-appointment";
+
+function getBookingReturnUrl() {
+  const configuredUrl = process.env.BOOKING_RETURN_URL;
+  if (!process.env.VERCEL) return configuredUrl;
+
+  try {
+    const url = new URL(configuredUrl);
+    const localHost = /^(localhost|.+\.localhost|127\..+|0\.0\.0\.0|\[::1\])$/i;
+    if (url.protocol === "https:" && !localHost.test(url.hostname) &&
+        url.pathname === "/book-appointment") {
+      return url.href;
+    }
+  } catch {
+    // A missing or invalid setting falls back to the public booking page.
+  }
+
+  return publicBookingUrl;
+}
+
+export function buildBookingReturnUrl(appointmentId) {
+  const url = new URL(getBookingReturnUrl());
+  url.searchParams.set("test_deposit", appointmentId);
+  return url.href;
+}
+
 export function depositReady() {
-  return Boolean(process.env.MP_TEST_ACCESS_TOKEN && process.env.BOOKING_RETURN_URL &&
+  return Boolean(process.env.MP_TEST_ACCESS_TOKEN && getBookingReturnUrl() &&
     process.env.RESEND_API_KEY && process.env.BOOKING_EMAIL_FROM &&
     (!process.env.VERCEL || process.env.MP_WEBHOOK_SECRET));
 }

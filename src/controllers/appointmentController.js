@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createTestOrder, depositReady, reconcileDeposit, sendApprovedDepositEmail } from "../services/bookingDeposit.js";
+import { buildBookingReturnUrl, createTestOrder, depositReady, reconcileDeposit, sendApprovedDepositEmail } from "../services/bookingDeposit.js";
 import Appointment from "../models/appointment.js";
 import User from "../models/user.js";
 import Service from "../models/service.js";
@@ -116,9 +116,8 @@ async function createAppointmentController(req, res) {
 
     if (withDeposit) {
       try {
-        const returnUrl = new URL(process.env.BOOKING_RETURN_URL);
-        returnUrl.searchParams.set("test_deposit", appointment.id);
-        const order = await createTestOrder(appointment.id, randomUUID(), returnUrl.href);
+        const returnUrl = buildBookingReturnUrl(appointment.id);
+        const order = await createTestOrder(appointment.id, randomUUID(), returnUrl);
         const saved = await Appointment.updateOne({
           _id: appointment.id, status: "pending", "deposit.state": "pending",
         }, { $set: { "deposit.orderId": order.id } });
