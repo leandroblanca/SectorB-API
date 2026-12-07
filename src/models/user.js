@@ -1,3 +1,4 @@
+import { personName } from "../validators/formValidators.js";
 import mongoose from "mongoose";
 
 const userSchema = new mongoose.Schema(
@@ -9,7 +10,7 @@ const userSchema = new mongoose.Schema(
       minlength: [3, "El nombre debe tener al menos 3 caracteres"],
       maxlength: [101, "El nombre no puede tener más de 101 caracteres"],
       match: [
-        /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ'-]+(?: [a-zA-ZáéíóúÁÉÍÓÚüÜñÑ'-]+)*$/,
+        personName,
         "El nombre solo puede contener letras",
       ],
     },

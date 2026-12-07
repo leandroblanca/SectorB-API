@@ -1,3 +1,4 @@
+import bcrypt from "bcryptjs";
 import User from "../models/user.js";
 
 
@@ -93,9 +94,10 @@ if (status !== undefined) {
       },
     });
   } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: "Ese correo ya está en uso." });
     return res.status(500).json({
       success: false,
-      message: "Eroor al servidor",
+      message: "No se pudo actualizar el cliente.",
       error: error.message,
     });
   }
@@ -114,7 +116,7 @@ try {
     name,
     lastname,
     email,
-    password,
+    password: await bcrypt.hash(password, 10),
     role: "client",
     status: "active"
   })
@@ -132,6 +134,7 @@ try {
   })
 
 } catch (error) {
+  if (error.code === 11000) return res.status(409).json({ message: "Ese correo ya está en uso." });
   return res.status(500).json({
     success: false,
     message: "Error en el servidor",

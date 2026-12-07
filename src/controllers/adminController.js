@@ -23,69 +23,8 @@ async function createAdminController(req, res) {
       });
     }
 
-    const { name, lastname, email, password } = req.body;
+    const { name: cleanName, lastname: cleanLastName, email: cleanEmail, password } = req.body;
 
-    if (!name || !lastname || !email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: "Todos los campos son obligatorios",
-      });
-    }
-
-    if (
-      typeof name !== "string" ||
-      typeof lastname !== "string" ||
-      typeof email !== "string" ||
-      typeof password !== "string"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Todos los campos deben ser de tipo texto",
-      });
-    }
-    const cleanName = name.trim();
-    const cleanLastName = lastname.trim();
-    const cleanEmail = email.trim().toLowerCase();
-
-    if (!cleanName || !cleanLastName || !cleanEmail || !password.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Todos los campos son obligatorios",
-      });
-    }
-
-    const nameRegex = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ'-]+(?: [a-zA-ZáéíóúÁÉÍÓÚüÜñÑ'-]+)*$/;
-      
-    if (cleanName.length < 3 || cleanName.length > 50 || !nameRegex.test(cleanName)) {
-      return res.status(400).json({
-        success: false,
-        message: "El nombre debe tener entre 3 y 50 caracteres y solo letras",
-      });
-    }
-    if (
-      cleanLastName.length < 3 ||
-      cleanLastName.length > 50 ||
-      !nameRegex.test(cleanLastName)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "El apellido debe tener entre 3 y 50 caracteres y solo letras",
-      });
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (cleanEmail.length > 100 || !emailRegex.test(cleanEmail)) {
-      return res.status(400).json({
-        success: false,
-        message: "El formato del email no es valido",
-      });
-    }
-    if (password.length < 8 || password.length > 50) {
-        return res.status(400).json({
-            success: false,
-            message: "La contraseña debe tener entre 8 y 50 caracteres"
-        })
-    }
-    
     const existingUser = await User.findOne({
       email: cleanEmail,
     });

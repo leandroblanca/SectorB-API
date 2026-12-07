@@ -1,3 +1,4 @@
+import { matchedData } from "express-validator";
 import Barber from "../models/barber.js";
 
 async function getBarberController(req, res) {
@@ -78,7 +79,7 @@ async function updateBarberController(req, res) {
     const { id } = req.params;
     const barber = await Barber.findByIdAndUpdate(
         id,
-        req.body,
+        matchedData(req, { locations: ["body"] }),
         {
             new: true,
             runValidators: true
