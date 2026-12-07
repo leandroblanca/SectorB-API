@@ -22,7 +22,15 @@ function timeToMinutes(time) {
     return hours * 60 + minutes
 }
 
+function appointmentSlotKey(barberId, dayStart, time) {
+    return [barberId, dayStart.toISOString(), time].join("/");
+}
+
+const releasedSlotFields = { activeSlot: "", "deposit.slot": "" };
+
 export{
+    appointmentSlotKey,
+    releasedSlotFields,
     getBookingDay,
     timeToMinutes,
     appointment_duration,

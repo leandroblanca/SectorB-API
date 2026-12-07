@@ -1,5 +1,6 @@
 
 import Appointment from "../models/appointment.js";
+import { releasedSlotFields } from "../utils/appointmentUtil.js";
 
 const publicBookingUrl = "https://sectorb.vercel.app/book-appointment";
 
@@ -14,9 +15,7 @@ function getBookingReturnUrl() {
         url.pathname === "/book-appointment") {
       return url.href;
     }
-  } catch {
-    // A missing or invalid setting falls back to the public booking page.
-  }
+  } catch {}
 
   return publicBookingUrl;
 }
@@ -85,7 +84,7 @@ export async function reconcileDeposit(appointment) {
   if (deposit.expiresAt <= new Date()) {
     await Appointment.updateOne(filter, {
       $set: { status: "cancelled", "deposit.state": "expired" },
-      $unset: { "deposit.slot": "" },
+      $unset: releasedSlotFields,
     });
   }
 }

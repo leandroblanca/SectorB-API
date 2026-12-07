@@ -1,5 +1,4 @@
-import mongoose, { model } from "mongoose";
-import barber from "./barber.js";
+import mongoose from "mongoose";
 
 const appointmentSchema = new mongoose.Schema(
   {
@@ -36,6 +35,7 @@ const appointmentSchema = new mongoose.Schema(
       trim: true,
       maxlength: 500,
     },
+    activeSlot: String,
     deposit: {
       state: { type: String, enum: ["pending", "approved", "expired"] },
       orderId: String,
@@ -63,5 +63,7 @@ const appointmentSchema = new mongoose.Schema(
 );
 
 appointmentSchema.index({ "deposit.slot": 1 }, { unique: true, sparse: true });
+
+appointmentSchema.index({ activeSlot: 1 }, { unique: true, sparse: true });
 
 export default mongoose.model("Appointment", appointmentSchema);
