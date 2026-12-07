@@ -14,9 +14,7 @@ function getBookingReturnUrl() {
         url.pathname === "/book-appointment") {
       return url.href;
     }
-  } catch {
-    // A missing or invalid setting falls back to the public booking page.
-  }
+  } catch {}
 
   return publicBookingUrl;
 }
