@@ -1,7 +1,8 @@
+import { matchedData } from "express-validator";
 import Service from "../models/service.js"
  async function CreateServiceController(req, res) {
     try {
-        const service = await Service.create(req.body);
+        const service = await Service.create(matchedData(req, { locations: ["body"] }));
         res.status(201).json({
             success: true,
             message: "Servicio creado correctamente",
@@ -60,7 +61,7 @@ async function getServiceByIdController(req, res) {
 async function updateServiceController(req, res) {
     try {
         const { id } = req.params;
-        const updateData = req.body;
+        const updateData = matchedData(req, { locations: ["body"] });
         const service = await Service.findByIdAndUpdate(
             id,
             updateData,
