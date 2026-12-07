@@ -55,6 +55,13 @@ async function loginController(req, res) {
             })
         }
 
+        if (user.status === "inactive") {
+            return res.status(403).json({
+                success: false,
+                message: "Tu cuenta no está habilitada"
+            })
+        }
+
         const token = jwt.sign(
             {
                 id: user._id,

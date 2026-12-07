@@ -5,7 +5,9 @@ import User from "../models/user.js";
 import Service from "../models/service.js";
 import Barber from "../models/barber.js";
 import {
+  appointmentSlotKey,
   appointment_duration,
+  releasedSlotFields,
   booking_time,
   getBookingDay,
 } from "../utils/appointmentUtil.js";
@@ -90,11 +92,10 @@ async function createAppointmentController(req, res) {
       });
     }
 
-    if (withDeposit) await Appointment.init();
+    await Appointment.init();
     const deposit = withDeposit ? {
       state: "pending",
       expiresAt: new Date(Date.now() + 16 * 60 * 1000),
-      slot: [barberData.id, dayStart.toISOString(), time].join("/"),
       emailText: [
         "Seña ficticia aprobada por Mercado Pago: ARS 1.000.",
         String(serviceData.title),
@@ -110,6 +111,7 @@ async function createAppointmentController(req, res) {
       date: dayStart,
       time,
       duration: appointment_duration,
+      activeSlot: appointmentSlotKey(barberData._id, dayStart, time),
       notes: notes?.trim() || undefined,
       deposit,
     });
@@ -126,12 +128,9 @@ async function createAppointmentController(req, res) {
       } catch (error) {
         await Appointment.updateOne({ _id: appointment.id, status: "pending" }, {
           $set: { status: "cancelled", "deposit.state": "expired" },
-          $unset: { "deposit.slot": "" },
+          $unset: releasedSlotFields,
         });
-        if (error.code === 11000) {
-      return res.status(409).json({ message: "El horario seleccionado ya está reservado." });
-    }
-    console.error("Checkout de prueba:", error.message);
+        console.error("Checkout de prueba:", error.message);
         return res.status(502).json({ message: "No se pudo abrir Mercado Pago de prueba." });
       }
     }
@@ -142,6 +141,9 @@ async function createAppointmentController(req, res) {
       appointment,
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: "El horario seleccionado ya está reservado." });
+    }
     console.error("🔥 ERROR AL CREAR TURNO:", error);
     return res.status(500).json({
       success: false,
@@ -231,9 +233,10 @@ async function updateAppointmentStatusController(req, res) {
 
     if (!["cancelled", "rejected"].includes(status)) {
       filter["deposit.state"] = { $nin: ["pending", "expired"] };
+      filter.status = { $nin: ["cancelled", "rejected"] };
     }
     const update = ["cancelled", "rejected"].includes(status)
-      ? { $set: { status }, $unset: { "deposit.slot": "" } }
+      ? { $set: { status }, $unset: releasedSlotFields }
       : { $set: { status } };
     const appointment = await Appointment.findOneAndUpdate(
       filter,
