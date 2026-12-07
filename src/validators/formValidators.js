@@ -76,13 +76,13 @@ export const editServiceValidator = [...serviceFields().map(rule => rule.optiona
 export const createBarberValidator = [...names(50), optionalImage()];
 export const editBarberValidator = [...names(50).map(rule => rule.optional()), optionalImage(), optionalActive()];
 
-const objectId = (chain, label) => chain.isString().bail().isMongoId()
+const objectId = (chain, label) => chain.isString().withMessage("El identificador de " + label + " no es válido.").bail().isMongoId()
   .withMessage("El identificador de " + label + " no es válido.");
 export const idValidator = objectId(param("id"), "la ruta");
 export const appointmentValidator = [
   objectId(body("service"), "servicio"),
   objectId(body("barber"), "barbero"),
-  objectId(body("client"), "cliente").if((_, { req }) => req.user.role === "admin"),
+  objectId(body("client").if((_, { req }) => req.user.role === "admin"), "cliente"),
   text("date", "La fecha").matches(/^\d{4}-\d{2}-\d{2}$/).withMessage("Elegí una fecha válida."),
   text("time", "El horario").matches(/^\d{2}:\d{2}$/).withMessage("Elegí un horario válido."),
   text("notes", "Las notas").isLength({ max: 500 }).withMessage("Las notas deben tener hasta 500 caracteres.").optional(),
